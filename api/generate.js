@@ -4,9 +4,19 @@ export default async (req, res) => {
     }
 
     try {
-        const body = typeof req.body === 'object' ? req.body : JSON.parse(req.body || '{}');
-        const prompt = body.prompt;
-        const model = body.model || 'runware:100@1';
+        // Robust body parsing for Vercel Node functions
+        let bodyObj;
+        if (req.body && typeof req.body === 'object') {
+            bodyObj = req.body;
+        } else {
+            const chunks = [];
+            for await (const chunk of req) chunks.push(chunk);
+            const raw = Buffer.concat(chunks).toString('utf8');
+            bodyObj = raw ? JSON.parse(raw) : {};
+        }
+
+        const prompt = bodyObj?.prompt;
+        const model = bodyObj?.model || 'runware:100@1';
 
         if (!prompt) {
             return res.status(400).json({ error: 'Missing prompt' });
@@ -17,7 +27,6 @@ export default async (req, res) => {
             return res.status(500).json({ error: 'Missing RUNWARE_API_KEY' });
         }
 
-        // Adjust to the exact Runware API if different in your account
         const rwResp = await fetch('https://api.runware.ai/v1/generate', {
             method: 'POST',
             headers: {
@@ -25,8 +34,8 @@ export default async (req, res) => {
                 'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-                prompt: prompt,
-                model: model,
+                prompt,
+                model,
                 output_format: 'base64'
             })
         });
@@ -37,7 +46,6 @@ export default async (req, res) => {
         }
 
         const rwJson = await rwResp.json();
-        // Try common base64 locations; adjust if your provider returns a different schema
         const imageBase64 =
             rwJson.image ||
             (Array.isArray(rwJson.data) && rwJson.data[0] && (rwJson.data[0].b64_json || rwJson.data[0].image)) ||
@@ -49,6 +57,7 @@ export default async (req, res) => {
 
         return res.status(200).json({ image_data: imageBase64 });
     } catch (e) {
+        console.error('api/generate error:', e);
         return res.status(500).json({ error: e.message || 'Generation failed' });
     }
 };
