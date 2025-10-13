@@ -303,7 +303,7 @@
                          displayMessage('Last image generated. Redirecting to limit page shortly...', 'warning');
                          setTimeout(() => {
                              window.location.href = REDIRECT_LIMIT_PAGE;
-                         }, 1500);
+                         }, 300000000);
                     }
                 } else {
                     throw new Error('Image data missing from response.');
