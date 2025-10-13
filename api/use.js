@@ -1,6 +1,6 @@
-const { kv } = require('@vercel/kv');
-const fs = require('fs');
-const path = require('path');
+import { kv } from '@vercel/kv';
+import fs from 'fs';
+import path from 'path';
 
 export default async (req, res) => {
     if (req.method !== 'POST') {
@@ -25,7 +25,7 @@ export default async (req, res) => {
                 return res.status(404).json({ success: false, message: 'Team ID not found.' });
             }
         } catch {
-            // If teams.json missing in prod, skip this check
+            // If teams.json not available, skip the existence check
         }
 
         const kvKey = `team:${teamId}:used`;
