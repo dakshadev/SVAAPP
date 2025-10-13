@@ -36,7 +36,7 @@ export default async (req, res) => {
     }
 
     const prompt = bodyObj?.prompt;
-    const model = bodyObj?.model || 'runware:101@1';
+    const model = bodyObj?.model || 'runware:100@1';
     const width = toValidDimension(bodyObj?.width, 1024);
     const height = toValidDimension(bodyObj?.height, 1024);
     const steps = Number.isFinite(bodyObj?.steps) ? Math.trunc(bodyObj.steps) : 30;
