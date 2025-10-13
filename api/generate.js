@@ -1,4 +1,5 @@
 // api/generate.js
+import { randomUUID } from 'crypto';
 
 export default async function handler(req, res) {
     // Handle CORS preflight request
