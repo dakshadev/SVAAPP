@@ -1,6 +1,15 @@
 export const config = { runtime: 'nodejs' };
 
+
+
 export default async (req, res) => {
+    if (req.method === 'OPTIONS') {
+        // Preflight support (in case browser does it)
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        return res.status(204).end();
+    }
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method Not Allowed' });
     }

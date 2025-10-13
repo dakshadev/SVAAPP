@@ -268,15 +268,10 @@
             
             try {
                 // Call the secure backend proxy
-                const response = await fetchWithRetry('/api/generate', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        prompt: prompt,
-                        model: 'runware:100@1'
-                    })
+                const response = await fetch('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt, model: 'runware:101@1' })
                 });
 
                 const data = await response.json();
