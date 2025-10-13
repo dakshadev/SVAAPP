@@ -15,7 +15,7 @@ export default async (req, res) => {
             return res.status(400).json({ success: false, message: 'Team ID is missing from the request body.' });
         }
 
-        // Optional: confirm team exists in teams.json (defense-in-depth)
+        // Optional: confirm team exists in teams.json
         try {
             const filePath = path.join(process.cwd(), 'teams.json');
             const data = fs.readFileSync(filePath, 'utf8');
@@ -25,7 +25,7 @@ export default async (req, res) => {
                 return res.status(404).json({ success: false, message: 'Team ID not found.' });
             }
         } catch {
-            // If teams.json not available, skip the existence check
+            // If teams.json not available, skip
         }
 
         const kvKey = `team:${teamId}:used`;
