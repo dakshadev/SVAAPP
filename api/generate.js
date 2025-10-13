@@ -39,7 +39,7 @@ export default async (req, res) => {
     const model = bodyObj?.model || 'runware:100@1';
     const width = toValidDimension(bodyObj?.width, 1024);
     const height = toValidDimension(bodyObj?.height, 1024);
-    const steps = Number.isFinite(bodyObj?.steps) ? Math.trunc(bodyObj.steps) : 30;
+    const steps = Number.isFinite(bodyObj?.steps) ? Math.trunc(bodyObj.steps) : 4;
 
     if (!prompt) {
       return res.status(400).json({ error: 'Missing prompt' });
