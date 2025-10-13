@@ -58,6 +58,43 @@ export default async function handler(req, res) {
       }
   
       const data = await rwResp.json();
+      // Extract initial fields
+const first = rwJson?.data?.[0];
+let imageURL = first?.imageURL;
+let taskUUID = first?.taskUUID;
+
+// If no imageURL yet, poll getResponse using taskUUID
+if (!imageURL && taskUUID) {
+  const maxAttempts = 5;
+  const delayMs = 2000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const resp = await fetch('https://api.runware.ai/v1/get-response', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify([{ taskType: 'getResponse', taskUUID }])
+    });
+
+    const json = await resp.json().catch(() => ({}));
+    const d = json?.data?.[0];
+    if (d?.imageURL) {
+      imageURL = d.imageURL;
+      break;
+    }
+    await new Promise(r => setTimeout(r, delayMs));
+  }
+}
+
+if (!imageURL) {
+  return res.status(502).json({
+    error: 'Image data missing from provider (no imageURL)',
+    provider_body: rwJson
+  });
+}
       res.status(200).json(data);
   
     } catch (err) {
