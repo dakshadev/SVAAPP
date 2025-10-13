@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SynthVision Arena - Team Access</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Orbitron:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19; /* Deep dark blue/black */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Cyberpunk Neon Glow */
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            color: #d946ef; /* Fuchsia Neon */
+            text-shadow: 
+                0 0 7px rgba(217, 70, 239, 0.7), 
+                0 0 10px rgba(217, 70, 239, 0.5), 
+                0 0 21px rgba(217, 70, 239, 0.3);
+        }
+
+        .neon-border {
+            border-color: #6d28d9; /* Violet */
+            box-shadow: 
+                0 0 5px #c084fc, /* Light Purple Glow */
+                0 0 10px #6d28d9; /* Darker Violet Glow */
+        }
+        
+        .neon-button {
+            background-color: #a855f7; /* Purple base */
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4);
+        }
+
+        .neon-button:hover {
+            background-color: #c084fc; /* Lighter on hover */
+            box-shadow: 0 4px 20px rgba(192, 132, 252, 0.6);
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="w-full max-w-md">
+        <!-- Login Card -->
+        <div class="bg-gray-800/60 backdrop-blur-sm p-8 md:p-10 rounded-xl border-2 neon-border space-y-6">
+            <header class="text-center">
+                <h1 class="text-4xl neon-text mb-2 tracking-wider">
+                    SynthVision Arena
+                </h1>
+                <p class="text-xl text-cyan-400 font-bold">Team Access Portal</p>
+                <p class="text-gray-400 mt-2">Enter your designated Team ID to begin your session.</p>
+            </header>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="teamId" class="block text-sm font-medium text-gray-300 mb-1">Team Identification Code</label>
+                    <input type="text" id="teamId" name="teamId" required 
+                           class="w-full p-3 rounded-lg bg-gray-900 text-white border-2 border-fuchsia-600 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition duration-150 uppercase tracking-widest" 
+                           placeholder="E.g., TEAM001"
+                           pattern="TEAM[0-9]{3}"
+                           title="Team ID must be in the format TEAMXXX (e.g., TEAM001)"
+                           maxlength="7">
+                </div>
+
+                <!-- Error/Message Display -->
+                <div id="messageBox" class="text-center h-6">
+                    <!-- Messages will appear here -->
+                </div>
+
+                <button type="submit" id="accessButton" class="w-full text-white font-bold py-3 px-4 rounded-lg neon-button text-lg uppercase tracking-wider">
+                    Access Portal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const teamIdInput = document.getElementById('teamId');
+        const messageBox = document.getElementById('messageBox');
+        const accessButton = document.getElementById('accessButton');
+        const MAX_RETRIES = 3;
+
+        /**
+         * Utility function for exponential backoff retries on failed fetches.
+         * @param {string} url - API endpoint URL.
+         * @param {object} options - Fetch options (method, headers, body).
+         * @param {number} retries - Remaining retry attempts.
+         * @returns {Promise<Response>}
+         */
+        async function fetchWithRetry(url, options = {}, retries = MAX_RETRIES) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    }
+                    // If response is not ok (e.g., 404, 500), throw error to trigger retry/catch
+                    throw new Error(`API returned status ${response.status}`);
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed for ${url}:`, error.message);
+                    if (i === retries - 1) {
+                        throw new Error(`Failed to connect to backend after ${retries} attempts.`);
+                    }
+                    const delay = Math.pow(2, i) * 1000; // Exponential backoff (1s, 2s, 4s)
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        /**
+         * Displays a message to the user with specific styling.
+         * @param {string} msg - The message text.
+         * @param {string} type - 'error', 'success', or 'info'.
+         */
+        function displayMessage(msg, type) {
+            let colorClass = 'text-gray-400';
+            if (type === 'error') {
+                colorClass = 'text-red-400 font-bold';
+            } else if (type === 'success') {
+                colorClass = 'text-lime-400 font-bold';
+            }
+            messageBox.innerHTML = `<p class="${colorClass} text-sm transition-opacity duration-300">${msg}</p>`;
+        }
+
+        /**
+         * Toggles the loading state of the form.
+         * @param {boolean} isLoading 
+         */
+        function setLoading(isLoading) {
+            accessButton.disabled = isLoading;
+            teamIdInput.disabled = isLoading;
+            accessButton.textContent = isLoading ? 'Verifying Access...' : 'Access Portal';
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const teamId = teamIdInput.value.toUpperCase().trim();
+            displayMessage('Verifying ID...', 'info');
+            setLoading(true);
+
+            if (!teamId.match(/^TEAM[0-9]{3}$/)) {
+                displayMessage('Invalid Team ID format. Use TEAMXXX.', 'error');
+                setLoading(false);
+                return;
+            }
+
+            try {
+                // 1. Check Team Status
+                const checkResponse = await fetchWithRetry(`/api/check?teamId=${teamId}`);
+                const checkData = await checkResponse.json();
+
+                if (checkData.used) {
+                    displayMessage('Access Denied. This Team ID has already been used.', 'error');
+                } else if (checkData.valid === false) {
+                     displayMessage('Access Denied. Invalid Team ID provided.', 'error');
+                } else {
+                    // 2. Mark Team as Used
+                    displayMessage('ID verified. Securing session...', 'info');
+                    const useResponse = await fetchWithRetry(`/api/use`, {
+                                                                                method: 'POST',
+                                                                                headers: { 'Content-Type': 'application/json' },
+                                                                                body: JSON.stringify({ teamId })
+                                                                            });
+                    const useData = await useResponse.json();
+                    
+                    if (useData.success) {
+                        displayMessage('Access Granted! Redirecting...', 'success');
+                        
+                        // Set the team ID in session storage for portal.html
+                        sessionStorage.setItem('teamId', teamId);
+                        
+                        // Set initial call count (30) in session storage
+                        sessionStorage.setItem('remainingCalls', '30');
+
+                        // Redirect to the main portal
+                        window.location.href = 'portal.html';
+                    } else {
+                        // This handles a race condition or a specific backend failure during marking
+                        displayMessage('Login failed due to a server error or concurrent access.', 'error');
+                    }
+                }
+
+            } catch (error) {
+                console.error("Login process error:", error);
+                displayMessage('Connection Error: Could not reach the SynthVision network.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SynthVision Arena - Image Forge</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Orbitron:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19; /* Deep dark blue/black */
+            min-height: 100vh;
+        }
+
+        /* Cyberpunk Neon Glow */
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            color: #d946ef; /* Fuchsia Neon */
+            text-shadow: 
+                0 0 7px rgba(217, 70, 239, 0.7), 
+                0 0 10px rgba(217, 70, 239, 0.5), 
+                0 0 21px rgba(217, 70, 239, 0.3);
+        }
+
+        .neon-border {
+            border-color: #6d28d9; /* Violet */
+            box-shadow: 
+                0 0 5px #c084fc, /* Light Purple Glow */
+                0 0 10px #6d28d9; /* Darker Violet Glow */
+        }
+        
+        .neon-button {
+            background-color: #a855f7; /* Purple base */
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4);
+        }
+
+        .neon-button:hover {
+            background-color: #c084fc; /* Lighter on hover */
+            box-shadow: 0 4px 20px rgba(192, 132, 252, 0.6);
+        }
+
+        .input-glow:focus {
+            border-color: #06b6d4; /* Cyan focus */
+            box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.5);
+        }
+
+        /* Custom spinner for loading state */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #06b6d4; /* Cyan spinner */
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center pb-4 border-b border-gray-700/50">
+            <div class="text-center md:text-left">
+                <h1 class="text-3xl neon-text tracking-wider">
+                    SynthVision Arena
+                </h1>
+                <p class="text-sm text-cyan-400 font-bold">Image Generation Terminal</p>
+            </div>
+            <div class="mt-4 md:mt-0 text-center md:text-right">
+                <p class="text-gray-300">Team ID: <span id="teamIdDisplay" class="font-mono text-fuchsia-400">Loading...</span></p>
+                <p class="text-lg text-white">Calls Remaining: <span id="callsRemainingDisplay" class="text-lime-400 font-bold">30</span></p>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column: Input and Control -->
+            <div class="lg:col-span-1 bg-gray-800/60 backdrop-blur-sm p-6 rounded-xl border-2 neon-border space-y-4 h-full">
+                <h2 class="text-xl text-cyan-400 font-bold border-b border-gray-700 pb-2">Prompt Input</h2>
+                
+                <form id="generationForm" class="space-y-4">
+                    <textarea id="promptInput" rows="5" required minlength="10"
+                              class="w-full p-3 rounded-lg bg-gray-900 text-white border-2 border-fuchsia-600 focus:border-cyan-500 input-glow transition duration-150" 
+                              placeholder="Describe your synth-future vision (e.g., 'a neon cityscape with flying cars and a cyber-samurai')."></textarea>
+                    
+                    <button type="submit" id="generateButton" 
+                            class="w-full text-white font-bold py-3 px-4 rounded-lg neon-button text-lg uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span id="buttonText">Generate Vision</span>
+                        <div id="loadingSpinner" class="spinner mx-auto hidden"></div>
+                    </button>
+                </form>
+
+                <!-- Status Message Box -->
+                <div id="statusMessage" class="text-center h-8 text-sm pt-2">
+                    <p class="text-gray-400">Ready for command input.</p>
+                </div>
+                
+                <p class="text-xs text-gray-500 pt-4 border-t border-gray-700/50">
+                    Model: <span class="font-mono text-fuchsia-300">runware:100@1</span>
+                </p>
+            </div>
+
+            <!-- Right Column: Image Output -->
+            <div class="lg:col-span-2 space-y-4">
+                <h2 class="text-xl text-cyan-400 font-bold border-b border-gray-700 pb-2">Generated Output</h2>
+                
+                <div id="imageContainer" class="relative bg-gray-900 rounded-xl border-2 border-gray-700 min-h-[400px] flex items-center justify-center overflow-hidden">
+                    <img id="generatedImage" src="" alt="Generated AI Image" class="hidden w-full h-full object-contain rounded-xl">
+                    <p id="placeholderText" class="text-gray-500 text-lg p-8 text-center">
+                        Your generated image will appear here. Start by submitting a prompt on the left.
+                    </p>
+                </div>
+
+                <!-- Download Button -->
+                <div class="flex justify-end">
+                    <button id="downloadButton" disabled
+                            class="flex items-center space-x-2 text-white font-bold py-2 px-4 rounded-lg bg-cyan-600 hover:bg-cyan-700 transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <span>Download Image</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- UI Elements ---
+        const teamIdDisplay = document.getElementById('teamIdDisplay');
+        const callsRemainingDisplay = document.getElementById('callsRemainingDisplay');
+        const promptInput = document.getElementById('promptInput');
+        const generateButton = document.getElementById('generateButton');
+        const buttonText = document.getElementById('buttonText');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const statusMessage = document.getElementById('statusMessage');
+        const imageContainer = document.getElementById('imageContainer');
+        const generatedImage = document.getElementById('generatedImage');
+        const placeholderText = document.getElementById('placeholderText');
+        const downloadButton = document.getElementById('downloadButton');
+        const form = document.getElementById('generationForm');
+
+        // --- Constants ---
+        const MAX_RETRIES = 3;
+        const REDIRECT_LIMIT_PAGE = 'limit.html';
+        const REDIRECT_LOGIN_PAGE = 'index.html';
+        const MAX_CALLS = 30;
+
+        let teamId = '';
+        let remainingCalls = 0;
+
+        // --- Utility Functions ---
+
+        /**
+         * Utility function for exponential backoff retries on failed fetches.
+         */
+        async function fetchWithRetry(url, options = {}, retries = MAX_RETRIES) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    }
+                    throw new Error(`API returned status ${response.status}`);
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed for ${url}:`, error.message);
+                    if (i === retries - 1) {
+                        throw new Error(`Failed to connect to image generation network after ${retries} attempts.`);
+                    }
+                    const delay = Math.pow(2, i) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        /**
+         * Displays a message to the user.
+         */
+        function displayMessage(msg, type = 'info') {
+            let colorClass = 'text-gray-400';
+            if (type === 'error') {
+                colorClass = 'text-red-400 font-bold';
+            } else if (type === 'success') {
+                colorClass = 'text-lime-400 font-bold';
+            } else if (type === 'warning') {
+                colorClass = 'text-yellow-400 font-bold';
+            }
+            statusMessage.innerHTML = `<p class="${colorClass} text-sm transition-opacity duration-300">${msg}</p>`;
+        }
+
+        /**
+         * Sets the loading state of the UI.
+         */
+        function setLoading(isLoading) {
+            generateButton.disabled = isLoading || (remainingCalls <= 0);
+            promptInput.disabled = isLoading;
+            
+            if (isLoading) {
+                buttonText.textContent = 'Forging Vision...';
+                loadingSpinner.classList.remove('hidden');
+                buttonText.classList.add('hidden');
+                downloadButton.disabled = true;
+                placeholderText.textContent = 'Processing request in the data matrix...';
+            } else {
+                buttonText.textContent = 'Generate Vision';
+                loadingSpinner.classList.add('hidden');
+                buttonText.classList.remove('hidden');
+                placeholderText.textContent = 'Your generated image will appear here. Start by submitting a prompt on the left.';
+            }
+        }
+
+        /**
+         * Initializes the portal state from sessionStorage.
+         */
+        function initializePortal() {
+            teamId = sessionStorage.getItem('teamId');
+            remainingCalls = parseInt(sessionStorage.getItem('remainingCalls'), 10);
+
+            // 1. Session check: Ensure the team ID and call count exist and are valid
+            if (!teamId || isNaN(remainingCalls)) {
+                console.warn('Session data missing. Redirecting to login.');
+                window.location.href = REDIRECT_LOGIN_PAGE;
+                return;
+            }
+            
+            // 2. Limit check: Redirect if calls are already depleted
+            if (remainingCalls <= 0) {
+                console.warn('Call limit already reached. Redirecting to limit page.');
+                window.location.href = REDIRECT_LIMIT_PAGE;
+                return;
+            }
+
+            // 3. Update UI
+            teamIdDisplay.textContent = teamId;
+            callsRemainingDisplay.textContent = remainingCalls;
+
+            // 4. Update button state
+            generateButton.disabled = (remainingCalls <= 0);
+        }
+
+        /**
+         * Handles the image generation process.
+         */
+        async function handleGeneration(e) {
+            e.preventDefault();
+            
+            if (remainingCalls <= 0) {
+                window.location.href = REDIRECT_LIMIT_PAGE;
+                return;
+            }
+
+            const prompt = promptInput.value.trim();
+            if (prompt.length < 10) {
+                displayMessage('Prompt must be at least 10 characters long.', 'warning');
+                return;
+            }
+
+            setLoading(true);
+            displayMessage('Sending prompt to the Runware Matrix...', 'info');
+            
+            try {
+                // Call the secure backend proxy
+                const response = await fetchWithRetry('/api/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        model: 'runware:100@1'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                if (data.image_data) {
+                    // Update UI with the image
+                    const base64Image = `data:image/png;base64,${data.image_data}`;
+                    generatedImage.src = base64Image;
+                    generatedImage.classList.remove('hidden');
+                    placeholderText.classList.add('hidden');
+                    downloadButton.disabled = false;
+                    
+                    // Set download attributes
+                    downloadButton.onclick = () => downloadImage(base64Image, prompt);
+
+                    // Decrement call count and update session storage
+                    remainingCalls--;
+                    sessionStorage.setItem('remainingCalls', remainingCalls.toString());
+                    
+                    // Update UI
+                    callsRemainingDisplay.textContent = remainingCalls;
+                    displayMessage('Vision successfully forged!', 'success');
+                    
+                    if (remainingCalls === 0) {
+                         displayMessage('Last image generated. Redirecting to limit page shortly...', 'warning');
+                         setTimeout(() => {
+                             window.location.href = REDIRECT_LIMIT_PAGE;
+                         }, 1500);
+                    }
+                } else {
+                    throw new Error('Image data missing from response.');
+                }
+
+            } catch (error) {
+                console.error("Image generation failed:", error);
+                displayMessage(`Generation Error: ${error.message}. Try a different prompt or check console.`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        /**
+         * Initiates the download of the generated image.
+         */
+        function downloadImage(base64Data, prompt) {
+            const link = document.createElement('a');
+            // Sanitize prompt for filename (basic sanitization)
+            const filename = `synthvision_${prompt.substring(0, 20).replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.png`;
+            
+            link.href = base64Data;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            displayMessage('Download initiated.', 'info');
+        }
+
+        // --- Event Listeners and Initialization ---
+
+        // Run initialization when the DOM is ready
+        window.addEventListener('load', initializePortal);
+        
+        // Attach form submission handler
+        form.addEventListener('submit', handleGeneration);
+
+        // Logout/Reset button for easy testing (optional, not strictly in scope but helpful)
+        const logoutButton = document.createElement('button');
+        logoutButton.textContent = 'Reset Session';
+        logoutButton.className = 'text-xs text-red-500 hover:text-red-300 transition duration-150 absolute bottom-4 right-4';
+        logoutButton.onclick = () => {
+             sessionStorage.removeItem('teamId');
+             sessionStorage.removeItem('remainingCalls');
+             window.location.href = REDIRECT_LOGIN_PAGE;
+        };
+        document.body.appendChild(logoutButton);
+
+
+    </script>
+</body>
+</html>

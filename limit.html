@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SynthVision Arena - Limit Reached</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Orbitron:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19; /* Deep dark blue/black */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Cyberpunk Neon Glow */
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            color: #d946ef; /* Fuchsia Neon */
+            text-shadow: 
+                0 0 7px rgba(217, 70, 239, 0.7), 
+                0 0 10px rgba(217, 70, 239, 0.5), 
+                0 0 21px rgba(217, 70, 239, 0.3);
+        }
+
+        .neon-border {
+            border-color: #6d28d9; /* Violet */
+            box-shadow: 
+                0 0 5px #c084fc, /* Light Purple Glow */
+                0 0 10px #6d28d9; /* Darker Violet Glow */
+        }
+        
+        .neon-button-cyan {
+            background-color: #06b6d4; /* Cyan base */
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+        }
+
+        .neon-button-cyan:hover {
+            background-color: #22d3ee; /* Lighter on hover */
+            box-shadow: 0 4px 20px rgba(34, 211, 238, 0.6);
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="w-full max-w-lg">
+        <!-- Limit Card -->
+        <div class="bg-gray-800/60 backdrop-blur-sm p-8 md:p-12 rounded-xl border-2 neon-border space-y-6 text-center">
+            
+            <header>
+                <h1 class="text-5xl font-bold neon-text mb-4 tracking-wider">
+                    SESSION TERMINATED
+                </h1>
+                <p class="text-2xl text-lime-400 font-bold">Image Quota Exhausted</p>
+            </header>
+
+            <div class="space-y-4 text-gray-300">
+                <p class="text-lg">
+                    Team <span id="teamIdDisplay" class="font-mono text-fuchsia-400 text-xl font-bold">Loading...</span> has successfully completed the maximum allowance of 30 image generations.
+                </p>
+                <p>
+                    Thank you for participating in the SynthVision Arena. Your session has concluded and this team ID is now marked as **used** in the system.
+                </p>
+                <p class="text-sm text-cyan-400 pt-4">
+                    For support or questions, please contact an event coordinator.
+                </p>
+            </div>
+
+            <button id="finishButton" onclick="finishSession()" 
+                    class="w-full text-gray-900 font-bold py-3 px-4 rounded-lg neon-button-cyan text-lg uppercase tracking-wider mt-6">
+                Acknowledge and Exit
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const teamIdDisplay = document.getElementById('teamIdDisplay');
+        
+        /**
+         * Initializes the page by displaying the team ID and clearing session data.
+         */
+        function initializeLimitPage() {
+            const teamId = sessionStorage.getItem('teamId');
+            
+            if (teamId) {
+                teamIdDisplay.textContent = teamId;
+            } else {
+                teamIdDisplay.textContent = 'Unknown Team';
+            }
+            
+            // Clean up transient session data (the backend ensures the team ID is marked as used)
+            sessionStorage.removeItem('teamId');
+            sessionStorage.removeItem('remainingCalls');
+        }
+
+        /**
+         * Clears session storage and redirects to the login page.
+         */
+        function finishSession() {
+            // This is primarily a user flow action. Actual persistence is handled on the initial login (index.html).
+            sessionStorage.removeItem('teamId');
+            sessionStorage.removeItem('remainingCalls');
+            window.location.href = 'index.html';
+        }
+
+        // Run initialization when the DOM is ready
+        window.addEventListener('load', initializeLimitPage);
+    </script>
+</body>
+</html>
