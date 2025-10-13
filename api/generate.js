@@ -1,104 +1,146 @@
-// api/generate.js
+export const config = { runtime: 'nodejs' };
+
 import { randomUUID } from 'crypto';
 
-export default async function handler(req, res) {
-    // Handle CORS preflight request
-    if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-      return res.status(204).end();
+// Round/clamp to Runware constraints
+function toValidDimension(value, fallback = 1024) {
+  const num = Number.isFinite(value) ? Math.trunc(value) : fallback;
+  const clamped = Math.min(2048, Math.max(128, num));
+  const rounded = Math.round(clamped / 64) * 64;
+  return Math.min(2048, Math.max(128, rounded));
+}
+
+export default async (req, res) => {
+  // Handle preflight (in case browser makes one)
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    return res.status(204).end();
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  try {
+    // Robust JSON body parsing
+    let bodyObj = {};
+    if (req?.body && typeof req.body === 'object') {
+      bodyObj = req.body;
+    } else {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString('utf8');
+      bodyObj = raw ? JSON.parse(raw) : {};
     }
-  
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' });
+
+    const prompt = bodyObj?.prompt;
+    const model = bodyObj?.model || 'runware:101@1';
+    const width = toValidDimension(bodyObj?.width, 1024);
+    const height = toValidDimension(bodyObj?.height, 1024);
+    const steps = Number.isFinite(bodyObj?.steps) ? Math.trunc(bodyObj.steps) : 30;
+
+    if (!prompt) {
+      return res.status(400).json({ error: 'Missing prompt' });
     }
-  
-    try {
-      const { prompt, model, width, height, steps } = req.body;
-      const apiKey = process.env.RUNWARE_API_KEY; // Make sure your API key is in .env
 
-      function toValidDimension(value, fallback = 1024) {
-        const num = Number.isFinite(value) ? Math.trunc(value) : fallback;
-        const clamped = Math.min(2048, Math.max(128, num));
-        // round to nearest multiple of 64
-        const rounded = Math.round(clamped / 64) * 64;
-        // ensure still within bounds after rounding
-        return Math.min(2048, Math.max(128, rounded));
-      }
-      
-      const safeWidth = toValidDimension(width);
-      const safeHeight = toValidDimension(height);
-  
-      // Build the provider request as an array of one object
-      const runwareReq = [{
-        taskType: 'imageInference', 
-        taskUUID: randomUUID(),
-        positivePrompt: prompt,
-        model,
-        width: safeWidth,
-        height: safeHeight,
-        steps,
-        numberResults: 1
-      }];
-  
-      const rwResp = await fetch('https://api.runware.ai/v1/image-inference', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${apiKey}` // if you get 401, try 'X-API-Key': apiKey
-        },
-        body: JSON.stringify(runwareReq) // NOTE: array, not object
-      });
-  
-      if (!rwResp.ok) {
-        const errText = await rwResp.text();
-        return res.status(rwResp.status).json({ error: errText });
-      }
-  
-      const data = await rwResp.json();
-      // Extract initial fields
-const first = rwJson?.data?.[0];
-let imageURL = first?.imageURL;
-let taskUUID = first?.taskUUID;
+    const apiKey = process.env.RUNWARE_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'Missing RUNWARE_API_KEY' });
+    }
 
-// If no imageURL yet, poll getResponse using taskUUID
-if (!imageURL && taskUUID) {
-  const maxAttempts = 5;
-  const delayMs = 2000;
+    // 1) Kick off image inference (Runware requires an ARRAY payload + taskType + taskUUID)
+    const requestUUID = randomUUID();
+    const runwareReq = [{
+      taskType: 'imageInference',
+      taskUUID: requestUUID,
+      positivePrompt: prompt,
+      model,
+      width,
+      height,
+      steps,
+      numberResults: 1
+    }];
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const resp = await fetch('https://api.runware.ai/v1/get-response', {
+    const rwResp = await fetch('https://api.runware.ai/v1/image-inference', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Authorization': `Bearer ${apiKey}`
       },
-      body: JSON.stringify([{ taskType: 'getResponse', taskUUID }])
+      body: JSON.stringify(runwareReq)
     });
 
-    const json = await resp.json().catch(() => ({}));
-    const d = json?.data?.[0];
-    if (d?.imageURL) {
-      imageURL = d.imageURL;
-      break;
-    }
-    await new Promise(r => setTimeout(r, delayMs));
-  }
-}
+    const providerText = await rwResp.text();
+    let rwJson;
+    try { rwJson = JSON.parse(providerText); } catch { rwJson = {}; }
 
-if (!imageURL) {
-  return res.status(502).json({
-    error: 'Image data missing from provider (no imageURL)',
-    provider_body: rwJson
-  });
-}
-      res.status(200).json(data);
-  
-    } catch (err) {
-      console.error('Error generating image:', err);
-      res.status(500).json({ error: 'Internal server error' });
+    if (!rwResp.ok) {
+      return res.status(rwResp.status).json({
+        error: 'Runware error',
+        provider_status: rwResp.status,
+        provider_body: providerText
+      });
     }
+
+    // 2) Check immediate response; if no imageURL, poll get-response with taskUUID
+    const first = rwJson?.data?.[0];
+    let imageURL = first?.imageURL;
+    let taskUUID = first?.taskUUID || requestUUID;
+
+    if (!imageURL && taskUUID) {
+      const maxAttempts = 6;
+      const delayMs = 1500;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const resp = await fetch('https://api.runware.ai/v1/get-response', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify([{ taskType: 'getResponse', taskUUID }])
+        });
+
+        const txt = await resp.text();
+        let json;
+        try { json = JSON.parse(txt); } catch { json = {}; }
+
+        const d = json?.data?.[0];
+        if (d?.imageURL) {
+          imageURL = d.imageURL;
+          break;
+        }
+        await new Promise(r => setTimeout(r, delayMs));
+      }
+    }
+
+    if (!imageURL) {
+      return res.status(502).json({
+        error: 'Image data missing from provider (no imageURL)',
+        provider_body: rwJson
+      });
+    }
+
+    // 3) Fetch the image URL and return base64 to the client
+    const imgResp = await fetch(imageURL);
+    if (!imgResp.ok) {
+      return res.status(502).json({ error: `Fetch image failed: ${imgResp.status}` });
+    }
+
+    const arrayBuf = await imgResp.arrayBuffer();
+    const base64 = Buffer.from(arrayBuf).toString('base64');
+    const contentType = imgResp.headers.get('content-type') || 'image/png';
+
+    return res.status(200).json({
+      image_data: base64,
+      content_type: contentType
+    });
+  } catch (e) {
+    console.error('api/generate error:', e);
+    return res.status(500).json({ error: e.message || 'Generation failed' });
   }
+};
