@@ -17,15 +17,27 @@ export default async function handler(req, res) {
     try {
       const { prompt, model, width, height, steps } = req.body;
       const apiKey = process.env.RUNWARE_API_KEY; // Make sure your API key is in .env
+
+      function toValidDimension(value, fallback = 1024) {
+        const num = Number.isFinite(value) ? Math.trunc(value) : fallback;
+        const clamped = Math.min(2048, Math.max(128, num));
+        // round to nearest multiple of 64
+        const rounded = Math.round(clamped / 64) * 64;
+        // ensure still within bounds after rounding
+        return Math.min(2048, Math.max(128, rounded));
+      }
+      
+      const safeWidth = toValidDimension(width);
+      const safeHeight = toValidDimension(height);
   
       // Build the provider request as an array of one object
       const runwareReq = [{
-        taskType: 'imageInference', // <-- This line has been added
+        taskType: 'imageInference', 
         taskUUID: randomUUID(),
         positivePrompt: prompt,
         model,
-        width,
-        height,
+        width: safeWidth,
+        height: safeHeight,
         steps,
         numberResults: 1
       }];
