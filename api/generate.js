@@ -17,8 +17,9 @@ export default async function handler(req, res) {
       const { prompt, model, width, height, steps } = req.body;
       const apiKey = process.env.RUNWARE_API_KEY; // Make sure your API key is in .env
   
-      // Build the provider request as an array of one object (Runware requires an array)
+      // Build the provider request as an array of one object
       const runwareReq = [{
+        taskType: 'imageInference', // <-- This line has been added
         positivePrompt: prompt,
         model,
         width,
