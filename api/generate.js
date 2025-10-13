@@ -1,14 +1,20 @@
+export const config = { runtime: 'nodejs' };
 export default async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method Not Allowed' });
     }
 
     try {
-        // Robust body parsing for Vercel Node functions
-        let bodyObj;
-        if (req.body && typeof req.body === 'object') {
+        // Unified body parsing (Edge or Node)
+        let bodyObj = {};
+        // Edge runtime: req is a Web Request-like object (has headers.get)
+        if (req && typeof req.headers?.get === 'function' && typeof req.json === 'function') {
+            bodyObj = await req.json();
+        } else if (req?.body && typeof req.body === 'object') {
+            // Node.js: body already parsed
             bodyObj = req.body;
         } else {
+            // Node.js: read raw stream
             const chunks = [];
             for await (const chunk of req) chunks.push(chunk);
             const raw = Buffer.concat(chunks).toString('utf8');
@@ -17,7 +23,6 @@ export default async (req, res) => {
 
         const prompt = bodyObj?.prompt;
         const model = bodyObj?.model || 'runware:100@1';
-
         if (!prompt) {
             return res.status(400).json({ error: 'Missing prompt' });
         }
@@ -33,11 +38,7 @@ export default async (req, res) => {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify({
-                prompt,
-                model,
-                output_format: 'base64'
-            })
+            body: JSON.stringify({ prompt, model, output_format: 'base64' })
         });
 
         if (!rwResp.ok) {
