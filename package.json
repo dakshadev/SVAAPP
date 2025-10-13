@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "dependencies": {
-        "@runware/sdk-js": "^1.1.46",
+        "@runware/sdk-js": "^1.1.0",
         "@vercel/kv": "^1.0.0"
     }
 }
