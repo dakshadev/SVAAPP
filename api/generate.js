@@ -20,6 +20,7 @@ export default async function handler(req, res) {
       // Build the provider request as an array of one object
       const runwareReq = [{
         taskType: 'imageInference', // <-- This line has been added
+        taskUUID: randomUUID(),
         positivePrompt: prompt,
         model,
         width,
