@@ -10,6 +10,24 @@ function toValidDimension(value, fallback = 1024) {
   return Math.min(2048, Math.max(128, rounded));
 }
 
+function getApiKey() {
+  const apiKeys = [
+    process.env.RUNWARE_API_KEY_1,
+    process.env.RUNWARE_API_KEY_2,
+    process.env.RUNWARE_API_KEY_3,
+    process.env.RUNWARE_API_KEY_4,
+    process.env.RUNWARE_API_KEY_5
+  ].filter(key => key); // Filter out undefined keys
+  
+  if (apiKeys.length === 0) {
+    throw new Error('No API keys configured');
+  }
+  
+  // Random selection
+  const randomIndex = Math.floor(Math.random() * apiKeys.length);
+  return apiKeys[randomIndex];
+}
+
 export default async (req, res) => {
   // Handle preflight (in case browser makes one)
   if (req.method === 'OPTIONS') {
@@ -45,7 +63,7 @@ export default async (req, res) => {
       return res.status(400).json({ error: 'Missing prompt' });
     }
 
-    const apiKey = process.env.RUNWARE_API_KEY;
+    const apiKey = getApiKey();
     if (!apiKey) {
       return res.status(500).json({ error: 'Missing RUNWARE_API_KEY' });
     }
